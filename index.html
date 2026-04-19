@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Real de Catorce - Super App</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --terracota: #C46A3A; --arena: #F4E3D7; --marron: #4A3427;
+            --blanco: #FFFFFF; --error: #D32F2F; --gris: #e0e0e0;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { background: #1a1a1a; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; font-family: 'Poppins', sans-serif; overflow: hidden; }
+
+        #phone {
+            width: 375px; height: 780px; background: var(--arena);
+            border-radius: 40px; border: 12px solid #222;
+            position: relative; overflow: hidden; box-shadow: 0 30px 60px rgba(0,0,0,0.8);
+        }
+
+        /* Sistema de Pantallas */
+        .screen { display: none; position: absolute; width: 100%; height: 100%; overflow-y: auto; background: var(--arena); top:0; left:0; padding: 25px; padding-bottom: 90px; }
+        .screen.active { display: flex; flex-direction: column; }
+        .no-pad { padding: 0; }
+
+        /* Pantalla 1: Splash */
+        .splash { background: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.4)), url('https://images.unsplash.com/photo-1518107616985-bd48230d3b20?auto=format&fit=crop&w=600&q=80') center/cover; justify-content: center; align-items: center; color: white; text-align: center; }
+        .loader { width: 40px; height: 40px; border: 4px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 1s infinite linear; margin-top: 20px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Onboarding */
+        .ob-img { width: 100%; height: 60%; object-fit: cover; border-radius: 0 0 40px 40px; margin: -25px -25px 30px -25px; }
+        .dot-container { display: flex; gap: 8px; justify-content: center; margin-top: 20px; }
+        .dot { width: 8px; height: 8px; background: #ccc; border-radius: 50%; }
+        .dot.active { background: var(--terracota); width: 20px; border-radius: 10px; }
+
+        /* Login / Registro */
+        .social-btn { display: flex; align-items: center; justify-content: center; gap: 10px; background: white; border: 1px solid #ddd; padding: 12px; border-radius: 12px; margin-bottom: 10px; font-size: 14px; cursor: pointer; }
+
+        /* Cards y UI Home */
+        .btn-main { background: var(--terracota); color: white; border: none; padding: 16px; border-radius: 12px; font-weight: 600; cursor: pointer; margin-top: 10px; }
+        .hero-banner { width: 100%; height: 180px; border-radius: 20px; background: url('https://upload.wikimedia.org/wikipedia/commons/thumb/6/63/Tunnel_Ogarrio.jpg/800px-Tunnel_Ogarrio.jpg') center/cover; position: relative; margin-bottom: 20px; flex-shrink: 0; }
+        .h-scroll { display: flex; overflow-x: auto; gap: 15px; padding-bottom: 15px; scrollbar-width: none; }
+        .card-rect { min-width: 220px; height: 130px; border-radius: 15px; position: relative; overflow: hidden; color: white; padding: 15px; display: flex; align-items: flex-end; }
+        .card-rect img { position: absolute; top:0; left:0; width:100%; height:100%; object-fit:cover; z-index: -1; filter: brightness(0.7); }
+
+        /* Mapa y Nav */
+        #map-canvas { height: 100%; width: 100%; }
+        #nav-bar { position: absolute; bottom: 0; width: 100%; height: 75px; background: white; display: none; justify-content: space-around; align-items: center; border-top: 1px solid #eee; z-index: 1000; }
+        .nav-item { text-align: center; font-size: 10px; color: #999; cursor: pointer; }
+        .nav-item.active { color: var(--terracota); }
+
+        /* Detalle / Galería Fullscreen */
+        .gallery-fs { background: black; padding: 0; justify-content: center; }
+        .gallery-fs img { width: 100%; max-height: 80vh; object-fit: contain; }
+
+        /* Error Screen */
+        .error-state { text-align: center; justify-content: center; align-items: center; }
+        .error-state img { width: 150px; margin-bottom: 20px; opacity: 0.5; }
+
+        input, select { width: 100%; padding: 15px; border-radius: 12px; border: 1px solid #ddd; margin-bottom: 12px; }
+    </style>
+</head>
+<body>
+
+<div id="phone">
+    <section id="s1" class="screen active splash">
+        <h1>REAL DE CATORCE</h1>
+        <div class="loader"></div>
+    </section>
+
+    <section id="s2" class="screen no-pad">
+        <img src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=400&q=80" class="ob-img">
+        <div style="padding: 25px; text-align: center;">
+            <h2>Descubre lugares únicos</h2>
+            <p>Explora la magia del desierto potosino y sus secretos mineros.</p>
+            <div class="dot-container"><div class="dot active"></div><div class="dot"></div></div>
+            <button class="btn-main" onclick="navTo('s3')" style="width: 100%;">Siguiente</button>
+        </div>
+    </section>
+
+    <section id="s3" class="screen no-pad">
+        <img src="https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=400&q=80" class="ob-img">
+        <div style="padding: 25px; text-align: center;">
+            <h2>Organiza tu viaje</h2>
+            <p>Crea itinerarios personalizados y no te pierdas ningún evento.</p>
+            <div class="dot-container"><div class="dot"></div><div class="dot active"></div></div>
+            <button class="btn-main" onclick="navTo('s4')" style="width: 100%;">Empezar ahora</button>
+        </div>
+    </section>
+
+    <section id="s4" class="screen">
+        <h2 style="margin-top: 40px">Bienvenido</h2>
+        <p>Inicia sesión para continuar</p>
+        <input type="email" placeholder="Correo electrónico">
+        <input type="password" placeholder="Contraseña">
+        <button class="btn-main" onclick="login()">Entrar</button>
+        <div style="text-align: center; margin: 20px 0; color: #888;">o accede con</div>
+        <div class="social-btn">🔵 Continuar con Facebook</div>
+        <div class="social-btn">🔴 Continuar con Google</div>
+        <p style="text-align: center; font-size: 13px; margin-top: 20px;">¿No tienes cuenta? <b style="color:var(--terracota)">Regístrate</b></p>
+    </section>
+
+    <section id="s5" class="screen">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <small>Explorar</small>
+                <h2 style="margin:0">Real de Catorce</h2>
+            </div>
+            <div onclick="navTo('s18')" style="width:40px; height:40px; background:#ddd; border-radius:50%; overflow:hidden">
+                <img src="https://i.pravatar.cc/100" style="width:100%">
+            </div>
+        </div>
+
+        <div class="hero-banner" onclick="openDetail(0)">
+            <div style="position:absolute; bottom:15px; left:15px; color:white">
+                <span style="background:var(--terracota); padding:2px 8px; border-radius:5px; font-size:10px">DESTACADO</span>
+                <h3 style="margin:5px 0">Túnel Ogarrio</h3>
+            </div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h3>Recomendados</h3>
+            <span onclick="navTo('s7')" style="color:var(--terracota); font-size:12px; font-weight:600">Ver todo</span>
+        </div>
+        <div id="home-cards" class="h-scroll"></div>
+
+        <h3>Próximos Eventos</h3>
+        <div class="card-rect" onclick="navTo('s16')" style="min-width: 100%; margin-bottom: 20px;">
+            <img src="https://images.unsplash.com/photo-1533174072545-7a4b6ad7a6c3?auto=format&fit=crop&w=400&q=80">
+            <b>Festival del Desierto 2026</b>
+        </div>
+    </section>
+
+    <section id="s6" class="screen">
+        <h3>Buscar</h3>
+        <input type="text" placeholder="¿A dónde quieres ir?" id="search-input" onkeyup="doSearch()">
+        <div id="search-results">
+            <p style="color:#999">Sugerencias recientes:</p>
+            <div class="social-btn" onclick="openDetail(2)">Pueblo Fantasma</div>
+            <div class="social-btn" onclick="openDetail(3)">Cerro del Quemado</div>
+        </div>
+    </section>
+
+    <section id="s7" class="screen">
+        <h3>Explorar por Categoría</h3>
+        <div class="card-rect" onclick="navTo('s8')" style="min-width:100%; margin-bottom:15px; height:100px">
+            <img src="https://images.unsplash.com/photo-1548588627-f9785d21ee09?auto=format&fit=crop&w=400&q=80">
+            <h3>🏛️ Lugares Históricos</h3>
+        </div>
+        <div class="card-rect" style="min-width:100%; margin-bottom:15px; height:100px">
+            <img src="https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=400&q=80">
+            <h3>🍴 Restaurantes</h3>
+        </div>
+        <div class="card-rect" style="min-width:100%; height:100px">
+            <img src="https://images.unsplash.com/photo-1533619239233-62815d2a91e4?auto=format&fit=crop&w=400&q=80">
+            <h3>🐎 Actividades</h3>
+        </div>
+    </section>
+
+    <section id="s8" class="screen">
+        <div style="display: flex; gap:10px; margin-bottom: 20px">
+            <button onclick="navTo('s21')" style="flex:1; padding:8px; border-radius:8px; border:1px solid #ccc; background:white">Filtros ▾</button>
+            <select style="flex:1; margin:0; padding:8px">
+                <option>Más populares</option>
+                <option>Más cercanos</option>
+            </select>
+        </div>
+        <div id="list-container"></div>
+    </section>
+
+    <section id="s9" class="screen no-pad">
+        <div onclick="navTo('s5')" style="position:absolute; top:20px; left:20px; background:white; width:35px; height:35px; border-radius:50%; display:flex; align-items:center; justify-content:center; z-index:10; box-shadow:0 2px 5px rgba(0,0,0,0.2)">←</div>
+        <img id="det-img" src="" style="width:100%; height:300px; object-fit:cover" onclick="navTo('s10')">
+        <div style="padding:25px">
+            <h2 id="det-title" style="margin:0"></h2>
+            <p id="det-desc" style="color:#666; font-size:14px; line-height:1.6; margin:15px 0"></p>
+            <div style="display: flex; gap:10px">
+                <button class="btn-main" onclick="saveFav()" style="flex:1">❤️ Guardar</button>
+                <button class="btn-main" onclick="goToMap()" style="flex:1; background:var(--marron)">📍 Ver en Mapa</button>
+            </div>
+        </div>
+    </section>
+
+    <section id="s10" class="screen gallery-fs" onclick="navTo('s9')">
+        <img id="gal-img" src="">
+        <p style="color:white; position:absolute; bottom:40px">Desliza para cerrar</p>
+    </section>
+
+    <section id="s11" class="screen no-pad">
+        <div id="map-canvas"></div>
+        <div id="map-popup" style="position:absolute; bottom:90px; left:15px; right:15px; background:white; padding:12px; border-radius:15px; display:none; align-items:center; gap:12px; z-index:1001; box-shadow: 0 10px 20px rgba(0,0,0,0.2)">
+            <img id="mp-img" src="" style="width:60px; height:60px; border-radius:10px; object-fit:cover">
+            <div style="flex:1">
+                <h4 id="mp-title" style="margin:0"></h4>
+                <small onclick="navTo('s9')" style="color:var(--terracota); font-weight:600">Detalles →</small>
+            </div>
+            <button onclick="navTo('s22')" style="border:none; background:none; font-size:20px">×</button>
+        </div>
+        <button style="position:absolute; top:20px; right:20px; z-index:1001; background:white; border:none; width:45px; height:45px; border-radius:50%; box-shadow:0 2px 10px rgba(0,0,0,0.2)">🎯</button>
+    </section>
+
+    <section id="s13" class="screen">
+        <div style="display:flex; justify-content:space-between; align-items:center">
+            <h3>Mi Plan de Viaje</h3>
+            <button onclick="navTo('s15')" style="background:none; border:none; font-size:20px">📅</button>
+        </div>
+        <div id="itin-list"></div>
+        <button class="btn-main" onclick="navTo('s14')">+ Agregar Actividad</button>
+    </section>
+
+    <section id="s14" class="screen">
+        <h3>Nueva Actividad</h3>
+        <label>¿A dónde irás?</label>
+        <select id="it-place">
+            <option>Túnel Ogarrio</option>
+            <option>Pueblo Fantasma</option>
+            <option>Parroquia Purísima</option>
+        </select>
+        <label>Fecha</label>
+        <input type="date" id="it-date">
+        <label>Hora</label>
+        <input type="time" id="it-time">
+        <button class="btn-main" onclick="addItin()">Confirmar Parada</button>
+        <button class="btn-main" style="background:#888" onclick="navTo('s13')">Cancelar</button>
+    </section>
+
+    <section id="s15" class="screen">
+        <div class="back-nav" onclick="navTo('s13')">← Volver</div>
+        <h3>Calendario de Viaje</h3>
+        <div style="background:white; padding:15px; border-radius:20px; text-align:center">
+            <h4>Abril 2026</h4>
+            <div style="display:grid; grid-template-columns: repeat(7, 1fr); gap:5px; font-size:12px">
+                <span>D</span><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span>
+                <div style="padding:8px">1</div><div style="padding:8px">2</div><div style="padding:8px">3</div>
+                <div style="padding:8px; background:var(--terracota); color:white; border-radius:50%">4</div>
+            </div>
+        </div>
+    </section>
+
+    <section id="s16" class="screen">
+        <h3>Eventos Culturales</h3>
+        <div class="card-rect" style="min-width:100%; margin-bottom:15px" onclick="navTo('s17')">
+            <img src="https://images.unsplash.com/photo-1533174072545-7a4b6ad7a6c3?auto=format&fit=crop&w=400&q=80">
+            <div>
+                <small>15 - 20 de Abril</small>
+                <h4>Festival del Desierto</h4>
+            </div>
+        </div>
+    </section>
+
+    <section id="s17" class="screen no-pad">
+        <img src="https://images.unsplash.com/photo-1533174072545-7a4b6ad7a6c3?auto=format&fit=crop&w=400&q=80" style="width:100%; height:250px; object-fit:cover">
+        <div style="padding:25px">
+            <span style="color:var(--terracota); font-weight:600">FESTIVAL</span>
+            <h2>Festival del Desierto</h2>
+            <p>Música, danza y rituales sagrados en el corazón de San Luis Potosí.</p>
+            <p>📍 Plaza Principal</p>
+            <button class="btn-main" style="width:100%" onclick="alert('Evento Guardado')">Asistiré</button>
+            <button class="btn-main" style="width:100%; background:#888" onclick="navTo('s16')">Cerrar</button>
+        </div>
+    </section>
+
+    <section id="s18" class="screen">
+        <div style="text-align:center; margin: 20px 0">
+            <img src="https://i.pravatar.cc/150" style="width:100px; border-radius:50%; border:4px solid white">
+            <h2 id="user-name">Viajero</h2>
+            <p>Nivel: Explorador experto</p>
+        </div>
+        <div class="social-btn" onclick="navTo('s19')">❤️ Mis Favoritos</div>
+        <div class="social-btn" onclick="navTo('s20')">⚙️ Configuración</div>
+        <div class="social-btn" onclick="location.reload()" style="margin-top:40px; color:var(--error)">Cerrar Sesión</div>
+    </section>
+
+    <section id="s19" class="screen">
+        <div class="back-nav" onclick="navTo('s18')">← Perfil</div>
+        <h3>Mis Favoritos</h3>
+        <div id="fav-list"></div>
+    </section>
+
+    <section id="s20" class="screen">
+        <h3>Ajustes</h3>
+        <div class="social-btn">🔔 Notificaciones: ON</div>
+        <div class="social-btn">🌍 Idioma: Español</div>
+        <div class="social-btn">🌙 Modo Oscuro: OFF</div>
+    </section>
+
+    <section id="s21" class="screen">
+        <h3>Filtrar por:</h3>
+        <label>Distancia</label>
+        <input type="range">
+        <label>Precio</label>
+        <select><option>Económico</option><option>Premium</option></select>
+        <button class="btn-main" onclick="navTo('s8')">Aplicar Filtros</button>
+    </section>
+
+    <section id="s22" class="screen error-state">
+        <img src="https://cdn-icons-png.flaticon.com/512/3585/3585596.png">
+        <h3>¡Ups! Algo salió mal</h3>
+        <p>No pudimos conectar con el servidor. Revisa tu internet.</p>
+        <button class="btn-main" onclick="navTo('s5')">Reintentar</button>
+    </section>
+
+    <nav id="nav-bar">
+        <div class="nav-item active" onclick="navTo('s5')">🏠<br>Inicio</div>
+        <div class="nav-item" onclick="navTo('s6')">🔍<br>Buscar</div>
+        <div class="nav-item" onclick="goToMap()">🗺️<br>Mapa</div>
+        <div class="nav-item" onclick="navTo('s13')">📅<br>Viaje</div>
+    </nav>
+</div>
+
+<script>
+    const db = [
+        { id: 0, title: "Túnel Ogarrio", coords: [23.5932, -100.8815], desc: "Un túnel de 2.3km que es la única puerta de entrada al pueblo.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/6/63/Tunnel_Ogarrio.jpg/800px-Tunnel_Ogarrio.jpg" },
+        { id: 1, title: "Parroquia Purísima", coords: [23.5885, -100.8909], desc: "Hermoso templo colonial dedicado a la Inmaculada Concepción.", img: "https://images.unsplash.com/photo-1548588627-f9785d21ee09?auto=format&fit=crop&w=400&q=80" },
+        { id: 2, title: "Pueblo Fantasma", coords: [23.5822, -100.8950], desc: "Ruinas de las antiguas minas con vistas panorámicas al desierto.", img: "https://images.unsplash.com/photo-1518107616985-bd48230d3b20?auto=format&fit=crop&w=400&q=80" },
+        { id: 3, title: "Cerro del Quemado", coords: [23.5750, -100.8500], desc: "Centro ceremonial Wixárika en la cima de la montaña.", img: "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=400&q=80" }
+    ];
+
+    let state = { user: '', favs: [], itinerary: [], map: null };
+
+    function navTo(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        document.getElementById('nav-bar').style.display = ['s1','s2','s3','s4','s10'].includes(id) ? 'none' : 'flex';
+        if(id === 's11' && state.map) setTimeout(() => state.map.invalidateSize(), 200);
+    }
+
+    function login() {
+        state.user = "Explorador";
+        updateUI();
+        navTo('s5');
+    }
+
+    function updateUI() {
+        const home = document.getElementById('home-cards');
+        home.innerHTML = db.map(p => `<div class="card-rect" onclick="openDetail(${p.id})"><img src="${p.img}"><b>${p.title}</b></div>`).join('');
+        
+        const list = document.getElementById('list-container');
+        list.innerHTML = db.map(p => `
+            <div class="social-btn" style="height:auto; padding:10px" onclick="openDetail(${p.id})">
+                <img src="${p.img}" style="width:60px; height:60px; border-radius:8px">
+                <div style="text-align:left; flex:1; margin-left:10px">
+                    <b>${p.title}</b><br><small>${p.desc.substring(0,30)}...</small>
+                </div>
+            </div>
+        `).join('');
+
+        document.getElementById('fav-list').innerHTML = state.favs.length ? state.favs.map(p => `<div class="social-btn">${p.title}</div>`).join('') : "No hay favoritos";
+        document.getElementById('itin-list').innerHTML = state.itinerary.map(i => `<div class="social-btn" style="display:block; text-align:left"><b>${i.place}</b><br><small>${i.date} - ${i.time}</small></div>`).join('');
+    }
+
+    function openDetail(id) {
+        const p = db[id];
+        state.current = p;
+        document.getElementById('det-title').innerText = p.title;
+        document.getElementById('det-desc').innerText = p.desc;
+        document.getElementById('det-img').src = p.img;
+        document.getElementById('gal-img').src = p.img;
+        navTo('s9');
+    }
+
+    function saveFav() {
+        state.favs.push(state.current);
+        updateUI();
+        alert("Guardado!");
+    }
+
+    function addItin() {
+        state.itinerary.push({
+            place: document.getElementById('it-place').value,
+            date: document.getElementById('it-date').value,
+            time: document.getElementById('it-time').value
+        });
+        updateUI();
+        navTo('s13');
+    }
+
+    function goToMap() {
+        navTo('s11');
+        if(!state.map) {
+            state.map = L.map('map-canvas').setView([23.5885, -100.8909], 14);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(state.map);
+            db.forEach(p => {
+                L.marker(p.coords).addTo(state.map).on('click', () => {
+                    document.getElementById('mp-title').innerText = p.title;
+                    document.getElementById('mp-img').src = p.img;
+                    document.getElementById('map-popup').style.display = 'flex';
+                    state.current = p;
+                });
+            });
+        }
+    }
+
+    // Simulador de carga inicial
+    window.onload = () => {
+        setTimeout(() => navTo('s2'), 2500);
+        updateUI();
+    };
+</script>
+</body>
+</html>
